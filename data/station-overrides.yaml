@@ -1,0 +1,4 @@
+# Manual overrides for station metadata (optional)
+- id: 4073
+  highway: "I-45"
+  note: "Largest Supercharger in the world — 60 stalls"

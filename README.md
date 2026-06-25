@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bucc EV Planner
 
-## Getting Started
+Plan long-distance EV trips using **only** Buc-ee's locations with open Tesla Superchargers.
 
-First, run the development server:
+## Features
+
+- Trip planner with Tesla vehicle profiles and SoC controls
+- Custom routing engine that treats Buc-ee's Superchargers as the only valid charging stops
+- Interactive map of all open Buc-ee's Supercharger locations
+- Google Maps export for planned trips
+- Shareable trip URLs via query parameters
+
+## Quick start
 
 ```bash
+npm install
+npm approve-scripts better-sqlite3   # first-time native module build
+npm run sync-stations              # fetch latest OPEN Buc-ee's sites
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start development server |
+| `npm run build` | Production build |
+| `npm run sync-stations` | Sync OPEN Buc-ee's Superchargers from [supercharge.info](https://supercharge.info) |
 
-## Learn More
+## Configuration
 
-To learn more about Next.js, take a look at the following resources:
+Copy `.env.example` to `.env.local`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+OSRM_URL=https://router.project-osrm.org
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+For production, run a self-hosted OSRM instance to avoid rate limits.
 
-## Deploy on Vercel
+## Example trips
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+These corridors work well with the current station network:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Houston, TX → Dallas, TX (via Madisonville Buc-ee's)
+- San Antonio, TX → Houston, TX
+- Austin, TX → Fort Worth, TX
+
+Many cross-country routes are **not feasible** — the app will explain why and show nearby Buc-ee's stations.
+
+## Data sources
+
+- **Supercharger locations:** [supercharge.info](https://supercharge.info/service/supercharge/allSites), filtered to OPEN Buc-ee's sites
+- **Geocoding:** [Nominatim](https://nominatim.openstreetmap.org) (cached server-side)
+- **Driving distances:** [OSRM](https://project-osrm.org)
+
+## Project structure
+
+```
+app/           # Next.js pages and API routes
+components/    # Map, planner form, trip results
+lib/           # DB, routing engine, geocoding, vehicle profiles
+scripts/       # Station sync utility
+data/          # stations.json seed + SQLite cache
+```
