@@ -71,6 +71,28 @@ export interface PlanFailure {
 
 export type PlanResult = PlanSuccess | PlanFailure;
 
+export interface ReachabilitySource {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  departureSoc: number;
+  maxRadiusMiles: number;
+  isOrigin: boolean;
+  isStation: boolean;
+}
+
+export interface ReachabilityResult {
+  origin: {
+    latitude: number;
+    longitude: number;
+    displayName: string;
+  };
+  sources: ReachabilitySource[];
+  reachableStationIds: number[];
+  geometry: GeoJSON.FeatureCollection;
+}
+
 export interface SuperchargeSite {
   id: number;
   name: string;

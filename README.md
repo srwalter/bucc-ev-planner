@@ -5,6 +5,7 @@ Plan long-distance EV trips using **only** Buc-ee's locations with open Tesla Su
 ## Features
 
 - Trip planner with Tesla vehicle profiles and SoC controls
+- Reachability map showing where you can drive from a starting point via Buc-ee's only
 - Custom routing engine that treats Buc-ee's Superchargers as the only valid charging stops
 - Interactive map of all open Buc-ee's Supercharger locations
 - Google Maps export for planned trips

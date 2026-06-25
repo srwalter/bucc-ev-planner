@@ -6,22 +6,36 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import type { ChargingStation, PlanLeg } from "@/lib/types";
 
+interface OriginMarker {
+  latitude: number;
+  longitude: number;
+  name: string;
+}
+
 interface MapProps {
   stations?: ChargingStation[];
   routeGeometry?: GeoJSON.LineString | null;
   legs?: PlanLeg[];
+  reachabilityGeometry?: GeoJSON.FeatureCollection | null;
+  reachableStationIds?: number[];
+  originMarker?: OriginMarker | null;
   highlightedStationId?: number | null;
   className?: string;
   fitToRoute?: boolean;
+  fitToReachability?: boolean;
 }
 
 export default function Map({
   stations = [],
   routeGeometry = null,
   legs = [],
+  reachabilityGeometry = null,
+  reachableStationIds = [],
+  originMarker = null,
   highlightedStationId = null,
   className = "",
   fitToRoute = false,
+  fitToReachability = false,
 }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -57,9 +71,21 @@ export default function Map({
       };
     }
     updateLayers(map);
-  }, [stations, routeGeometry, legs, highlightedStationId, fitToRoute]);
+  }, [
+    stations,
+    routeGeometry,
+    legs,
+    reachabilityGeometry,
+    reachableStationIds,
+    originMarker,
+    highlightedStationId,
+    fitToRoute,
+    fitToReachability,
+  ]);
 
   function updateLayers(map: maplibregl.Map) {
+    const reachableSet = new Set(reachableStationIds);
+
     const stationFeatures = stations.map((station) => ({
       type: "Feature" as const,
       geometry: {
@@ -74,6 +100,8 @@ export default function Map({
         stalls: station.stallCount,
         power: station.powerKw,
         highlighted: station.id === highlightedStationId,
+        reachable:
+          reachableSet.size > 0 ? reachableSet.has(station.id) : true,
       },
     }));
 
@@ -91,6 +119,25 @@ export default function Map({
         },
       }));
 
+    const originFeature = originMarker
+      ? {
+          type: "Feature" as const,
+          geometry: {
+            type: "Point" as const,
+            coordinates: [originMarker.longitude, originMarker.latitude],
+          },
+          properties: { name: originMarker.name },
+        }
+      : null;
+
+    upsertSource(map, "reachability", {
+      type: "geojson",
+      data: reachabilityGeometry ?? {
+        type: "FeatureCollection",
+        features: [],
+      },
+    });
+
     upsertSource(map, "stations", {
       type: "geojson",
       data: { type: "FeatureCollection", features: stationFeatures },
@@ -106,6 +153,44 @@ export default function Map({
       data: routeGeometry
         ? { type: "Feature", geometry: routeGeometry, properties: {} }
         : { type: "FeatureCollection", features: [] },
+    });
+
+    upsertSource(map, "origin-marker", {
+      type: "geojson",
+      data: originFeature
+        ? { type: "FeatureCollection", features: [originFeature] }
+        : { type: "FeatureCollection", features: [] },
+    });
+
+    upsertLayer(map, "reachability-fill-layer", {
+      id: "reachability-fill-layer",
+      type: "fill",
+      source: "reachability",
+      paint: {
+        "fill-color": [
+          "case",
+          ["get", "isOrigin"],
+          "#4ade80",
+          "#fbbf24",
+        ],
+        "fill-opacity": 0.22,
+      },
+    });
+
+    upsertLayer(map, "reachability-outline-layer", {
+      id: "reachability-outline-layer",
+      type: "line",
+      source: "reachability",
+      paint: {
+        "line-color": [
+          "case",
+          ["get", "isOrigin"],
+          "#16a34a",
+          "#d97706",
+        ],
+        "line-width": 1.5,
+        "line-opacity": 0.5,
+      },
     });
 
     upsertLayer(map, "route-line-layer", {
@@ -128,16 +213,38 @@ export default function Map({
           "case",
           ["get", "highlighted"],
           10,
+          ["get", "reachable"],
           7,
+          4,
         ],
         "circle-color": [
           "case",
           ["get", "highlighted"],
           "#f5b800",
+          ["get", "reachable"],
           "#e8a317",
+          "#d6d3d1",
         ],
         "circle-stroke-color": "#5c3d1e",
         "circle-stroke-width": 2,
+        "circle-opacity": [
+          "case",
+          ["get", "reachable"],
+          1,
+          0.35,
+        ],
+      },
+    });
+
+    upsertLayer(map, "origin-marker-layer", {
+      id: "origin-marker-layer",
+      type: "circle",
+      source: "origin-marker",
+      paint: {
+        "circle-radius": 9,
+        "circle-color": "#22c55e",
+        "circle-stroke-color": "#14532d",
+        "circle-stroke-width": 3,
       },
     });
 
@@ -155,7 +262,21 @@ export default function Map({
       },
     });
 
-    if (fitToRoute && routeGeometry?.coordinates?.length) {
+    if (fitToReachability && reachabilityGeometry?.features.length) {
+      const bounds = new maplibregl.LngLatBounds();
+      for (const feature of reachabilityGeometry.features) {
+        if (feature.geometry.type !== "Polygon") continue;
+        for (const ring of feature.geometry.coordinates) {
+          for (const coord of ring) {
+            bounds.extend(coord as [number, number]);
+          }
+        }
+      }
+      if (originMarker) {
+        bounds.extend([originMarker.longitude, originMarker.latitude]);
+      }
+      map.fitBounds(bounds, { padding: 60, maxZoom: 8 });
+    } else if (fitToRoute && routeGeometry?.coordinates?.length) {
       const bounds = new maplibregl.LngLatBounds();
       for (const coord of routeGeometry.coordinates) {
         bounds.extend(coord as [number, number]);
